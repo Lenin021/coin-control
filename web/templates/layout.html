@@ -1,0 +1,24 @@
+{{define "layout"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} - учёт трат</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="page">
+    <header class="top">
+        <a class="logo" href="/">Учёт трат</a>
+        <nav>
+            <a href="/">Траты</a>
+            <a href="/about">О проекте</a>
+        </nav>
+    </header>
+    {{block "content" .}}{{end}}
+    <footer>Учебный проект на Go</footer>
+</div>
+</body>
+</html>
+{{end}}

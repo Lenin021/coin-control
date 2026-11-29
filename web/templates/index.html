@@ -1,0 +1,44 @@
+{{define "content"}}
+<main>
+    <section class="box">
+        <h2>Добавить трату</h2>
+        <form method="post" action="/add">
+            <label>
+                Сумма
+                <input type="number" name="amount" step="0.01" min="0.01" required>
+            </label>
+            <label>
+                Описание
+                <input type="text" name="description" required>
+            </label>
+            <label>
+                Дата
+                <input type="date" name="date">
+            </label>
+            <button type="submit">Добавить</button>
+        </form>
+    </section>
+
+    <section class="box">
+        <h2>Список трат</h2>
+        {{if .Expenses}}
+        <table class="data">
+            <tr>
+                <th>Дата</th>
+                <th>Описание</th>
+                <th class="num">Сумма</th>
+            </tr>
+            {{range .Expenses}}
+            <tr>
+                <td>{{.Date}}</td>
+                <td>{{.Description}}</td>
+                <td class="num">{{printf "%.2f" .Amount}}</td>
+            </tr>
+            {{end}}
+        </table>
+        {{else}}
+        <p class="empty">Записей пока нет. Добавьте первую формой выше.</p>
+        {{end}}
+    </section>
+</main>
+{{end}}
