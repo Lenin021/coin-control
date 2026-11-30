@@ -2,7 +2,11 @@
 <main>
     <section class="box">
         <h2>Изменить трату</h2>
+        {{$c := printf "%d" .Expense.CategoryID}}
         <form method="post" action="/expenses/{{.Expense.ID}}/edit">
+            {{if .Filter.Category}}<input type="hidden" name="category" value="{{.Filter.Category}}">{{end}}
+            {{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}
+            {{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}
             <label>
                 Сумма
                 <input type="number" name="amount" step="0.01" min="0.01" value="{{.Expense.Amount}}" required>
@@ -14,6 +18,15 @@
             <label>
                 Дата
                 <input type="date" name="date" value="{{.Expense.Date}}">
+            </label>
+            <label>
+                Категория
+                <select name="category_id" required>
+                    <option value="">выберите категорию</option>
+                    {{range .Categories}}
+                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>
+                    {{end}}
+                </select>
             </label>
             <button type="submit">Сохранить</button>
             <a class="back" href="/">Назад к списку</a>

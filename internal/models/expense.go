@@ -5,4 +5,6 @@ type Expense struct {
 	Amount      float64
 	Description string
 	Date        string
+	CategoryID  int
+	Category    string
 }

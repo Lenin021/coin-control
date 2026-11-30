@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -14,13 +15,17 @@ import (
 )
 
 type listPage struct {
-	Title    string
-	Expenses []models.Expense
+	Title      string
+	Expenses   []models.Expense
+	Categories []models.Category
+	Filter     store.Filter
 }
 
 type editPage struct {
-	Title   string
-	Expense models.Expense
+	Title      string
+	Expense    models.Expense
+	Categories []models.Category
+	Filter     store.Filter
 }
 
 type App struct {
@@ -33,14 +38,32 @@ func NewApp(dir string, items *store.Store) *App {
 }
 
 func (a *App) List(w http.ResponseWriter, r *http.Request) {
-	list, err := a.items.GetAll()
+	filter := store.Filter{
+		Category: r.URL.Query().Get("category"),
+		From:     r.URL.Query().Get("from"),
+		To:       r.URL.Query().Get("to"),
+	}
+
+	list, err := a.items.GetAll(filter)
 	if err != nil {
 		log.Printf("выборка трат: %s", err)
 		http.Error(w, "не получилось получить список трат", http.StatusInternalServerError)
 		return
 	}
 
-	a.render(w, "index", listPage{Title: "Траты", Expenses: list})
+	categories, err := a.items.Categories()
+	if err != nil {
+		log.Printf("выборка категорий: %s", err)
+		http.Error(w, "не получилось получить категории", http.StatusInternalServerError)
+		return
+	}
+
+	a.render(w, "index", listPage{
+		Title:      "Траты",
+		Expenses:   list,
+		Categories: categories,
+		Filter:     filter,
+	})
 }
 
 func (a *App) Add(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +78,7 @@ func (a *App) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, a.listPath(r), http.StatusFound)
 }
 
 func (a *App) Edit(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +98,23 @@ func (a *App) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a.render(w, "edit", editPage{Title: "Изменение траты", Expense: e})
+	categories, err := a.items.Categories()
+	if err != nil {
+		log.Printf("выборка категорий: %s", err)
+		http.Error(w, "не получилось получить категории", http.StatusInternalServerError)
+		return
+	}
+
+	a.render(w, "edit", editPage{
+		Title:      "Изменение траты",
+		Expense:    e,
+		Categories: categories,
+		Filter: store.Filter{
+			Category: r.URL.Query().Get("category"),
+			From:     r.URL.Query().Get("from"),
+			To:       r.URL.Query().Get("to"),
+		},
+	})
 }
 
 func (a *App) Update(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +135,7 @@ func (a *App) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, a.listPath(r), http.StatusFound)
 }
 
 func (a *App) Remove(w http.ResponseWriter, r *http.Request) {
@@ -111,13 +150,19 @@ func (a *App) Remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, a.listPath(r), http.StatusFound)
 }
 
 func (a *App) form(w http.ResponseWriter, r *http.Request) (models.Expense, bool) {
 	amount, err := strconv.ParseFloat(r.FormValue("amount"), 64)
 	if err != nil {
 		http.Error(w, "сумма должна быть числом", http.StatusBadRequest)
+		return models.Expense{}, false
+	}
+
+	category, err := strconv.Atoi(r.FormValue("category_id"))
+	if err != nil {
+		http.Error(w, "нужно выбрать категорию", http.StatusBadRequest)
 		return models.Expense{}, false
 	}
 
@@ -130,6 +175,7 @@ func (a *App) form(w http.ResponseWriter, r *http.Request) (models.Expense, bool
 		Amount:      amount,
 		Description: r.FormValue("description"),
 		Date:        date,
+		CategoryID:  category,
 	}, true
 }
 
@@ -141,6 +187,25 @@ func (a *App) id(w http.ResponseWriter, r *http.Request) (int, bool) {
 	}
 
 	return id, true
+}
+
+func (a *App) listPath(r *http.Request) string {
+	if err := r.ParseForm(); err != nil {
+		return "/"
+	}
+
+	values := url.Values{}
+	for _, name := range []string{"category", "from", "to"} {
+		if value := r.Form.Get(name); value != "" {
+			values.Set(name, value)
+		}
+	}
+
+	if len(values) == 0 {
+		return "/"
+	}
+
+	return "/?" + values.Encode()
 }
 
 func (a *App) render(w http.ResponseWriter, page string, data any) {

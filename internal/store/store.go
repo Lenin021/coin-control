@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 
 	"app/internal/models"
 
@@ -57,9 +59,16 @@ func (s *Store) migrate(dir string) error {
 			return err
 		}
 
-		if _, err := s.db.Exec(string(text)); err != nil {
-			return fmt.Errorf("миграция %s: %w", filepath.Base(file), err)
+		_, err = s.db.Exec(string(text))
+		if err == nil {
+			continue
 		}
+
+		if strings.Contains(err.Error(), "duplicate column name") {
+			continue
+		}
+
+		return fmt.Errorf("миграция %s: %w", filepath.Base(file), err)
 	}
 
 	return nil
@@ -67,8 +76,8 @@ func (s *Store) migrate(dir string) error {
 
 func (s *Store) Create(e models.Expense) (models.Expense, error) {
 	res, err := s.db.Exec(
-		`INSERT INTO expenses (amount, description, date) VALUES (?, ?, ?)`,
-		e.Amount, e.Description, e.Date,
+		`INSERT INTO expenses (amount, description, date, category_id) VALUES (?, ?, ?, ?)`,
+		e.Amount, e.Description, e.Date, e.CategoryID,
 	)
 	if err != nil {
 		return models.Expense{}, err
@@ -80,8 +89,10 @@ func (s *Store) Create(e models.Expense) (models.Expense, error) {
 	return e, err
 }
 
-func (s *Store) GetAll() ([]models.Expense, error) {
-	rows, err := s.db.Query(selection() + ` ORDER BY date DESC, id DESC`)
+func (s *Store) GetAll(filter Filter) ([]models.Expense, error) {
+	where, args := filter.where()
+
+	rows, err := s.db.Query(selection()+where+` ORDER BY e.date DESC, e.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +100,7 @@ func (s *Store) GetAll() ([]models.Expense, error) {
 
 	var list []models.Expense
 	for rows.Next() {
-		e, err := scan(rows)
+		e, err := scanExpense(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -102,7 +113,7 @@ func (s *Store) GetAll() ([]models.Expense, error) {
 func (s *Store) GetByID(id int) (models.Expense, error) {
 	row := s.db.QueryRow(selection()+` WHERE e.id = ?`, id)
 
-	e, err := scan(row)
+	e, err := scanExpense(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.Expense{}, ErrNoExpense
 	}
@@ -112,8 +123,8 @@ func (s *Store) GetByID(id int) (models.Expense, error) {
 
 func (s *Store) Update(e models.Expense) error {
 	_, err := s.db.Exec(
-		`UPDATE expenses SET amount = ?, description = ?, date = ? WHERE id = ?`,
-		e.Amount, e.Description, e.Date, e.ID,
+		`UPDATE expenses SET amount = ?, description = ?, date = ?, category_id = ? WHERE id = ?`,
+		e.Amount, e.Description, e.Date, e.CategoryID, e.ID,
 	)
 
 	return err
@@ -125,18 +136,70 @@ func (s *Store) Delete(id int) error {
 	return err
 }
 
+func (s *Store) Categories() ([]models.Category, error) {
+	rows, err := s.db.Query(`SELECT id, name FROM categories ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []models.Category
+	for rows.Next() {
+		var c models.Category
+		if err := rows.Scan(&c.ID, &c.Name); err != nil {
+			return nil, err
+		}
+		list = append(list, c)
+	}
+
+	return list, rows.Err()
+}
+
+type Filter struct {
+	Category string
+	From     string
+	To       string
+}
+
+func (f Filter) where() (string, []any) {
+	var parts []string
+	var args []any
+
+	if id, err := strconv.Atoi(f.Category); err == nil && id > 0 {
+		parts = append(parts, `e.category_id = ?`)
+		args = append(args, id)
+	}
+
+	if f.From != "" {
+		parts = append(parts, `e.date >= ?`)
+		args = append(args, f.From)
+	}
+
+	if f.To != "" {
+		parts = append(parts, `e.date <= ?`)
+		args = append(args, f.To)
+	}
+
+	if len(parts) == 0 {
+		return "", args
+	}
+
+	return " WHERE " + strings.Join(parts, " AND "), args
+}
+
 func selection() string {
-	return `SELECT e.id, e.amount, e.description, e.date
-FROM expenses e`
+	return `SELECT e.id, e.amount, e.description, e.date, e.category_id, COALESCE(c.name, '')
+FROM expenses e
+LEFT JOIN categories c ON c.id = e.category_id`
 }
 
 type row interface {
 	Scan(dest ...any) error
 }
 
-func scan(r row) (models.Expense, error) {
+func scanExpense(r row) (models.Expense, error) {
 	var e models.Expense
-	err := r.Scan(&e.ID, &e.Amount, &e.Description, &e.Date)
+	err := r.Scan(&e.ID, &e.Amount, &e.Description, &e.Date, &e.CategoryID, &e.Category)
 
 	return e, err
 }

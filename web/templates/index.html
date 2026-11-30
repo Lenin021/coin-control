@@ -3,6 +3,9 @@
     <section class="box">
         <h2>Добавить трату</h2>
         <form method="post" action="/add">
+            {{if .Filter.Category}}<input type="hidden" name="category" value="{{.Filter.Category}}">{{end}}
+            {{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}
+            {{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}
             <label>
                 Сумма
                 <input type="number" name="amount" step="0.01" min="0.01" required>
@@ -15,7 +18,42 @@
                 Дата
                 <input type="date" name="date">
             </label>
+            <label>
+                Категория
+                <select name="category_id" required>
+                    <option value="">выберите категорию</option>
+                    {{range .Categories}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{end}}
+                </select>
+            </label>
             <button type="submit">Добавить</button>
+        </form>
+    </section>
+
+    <section class="box">
+        <h2>Фильтр</h2>
+        {{$c := .Filter.Category}}
+        <form method="get" action="/">
+            <label>
+                Категория
+                <select name="category">
+                    <option value="">все категории</option>
+                    {{range $.Categories}}
+                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>
+                    {{end}}
+                </select>
+            </label>
+            <label>
+                С даты
+                <input type="date" name="from" value="{{$.Filter.From}}">
+            </label>
+            <label>
+                По дату
+                <input type="date" name="to" value="{{$.Filter.To}}">
+            </label>
+            <button type="submit">Показать</button>
+            <a class="back" href="/">Сбросить</a>
         </form>
     </section>
 
@@ -25,6 +63,7 @@
         <table class="data">
             <tr>
                 <th>Дата</th>
+                <th>Категория</th>
                 <th>Описание</th>
                 <th class="num">Сумма</th>
                 <th>Действия</th>
@@ -32,11 +71,15 @@
             {{range .Expenses}}
             <tr>
                 <td>{{.Date}}</td>
+                <td>{{if .Category}}{{.Category}}{{else}}без категории{{end}}</td>
                 <td>{{.Description}}</td>
                 <td class="num">{{printf "%.2f" .Amount}}</td>
                 <td class="actions">
                     <a href="/expenses/{{.ID}}/edit">Изменить</a>
                     <form method="post" action="/expenses/{{.ID}}/delete" onsubmit="return confirm('Удалить эту трату?')">
+                        {{if $.Filter.Category}}<input type="hidden" name="category" value="{{$.Filter.Category}}">{{end}}
+                        {{if $.Filter.From}}<input type="hidden" name="from" value="{{$.Filter.From}}">{{end}}
+                        {{if $.Filter.To}}<input type="hidden" name="to" value="{{$.Filter.To}}">{{end}}
                         <button type="submit">Удалить</button>
                     </form>
                 </td>
@@ -44,7 +87,11 @@
             {{end}}
         </table>
         {{else}}
+        {{if or .Filter.Category .Filter.From .Filter.To}}
+        <p class="empty">Под этот фильтр ничего не подошло.</p>
+        {{else}}
         <p class="empty">Записей пока нет. Добавьте первую формой выше.</p>
+        {{end}}
         {{end}}
     </section>
 </main>

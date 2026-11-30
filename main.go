@@ -11,7 +11,7 @@ import (
 
 const (
 	addr       = ":8080"
-	dbPath     = "budget.db"
+	dbPath     = "app.db"
 	migrations = "db/migrations"
 	templates  = "web/templates"
 )
