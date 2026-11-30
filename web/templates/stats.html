@@ -1,0 +1,83 @@
+{{define "content"}}
+<main>
+    <section class="box">
+        <h2>Период</h2>
+        <form method="get" action="/stats">
+            <label>
+                С даты
+                <input type="date" name="from">
+            </label>
+            <label>
+                По дату
+                <input type="date" name="to">
+            </label>
+            <button type="submit">Показать</button>
+            <a class="back" href="/stats">Сбросить</a>
+            <a class="back" href="/">К списку</a>
+        </form>
+    </section>
+
+    <section class="box">
+        <h2>По категориям</h2>
+        <canvas id="byCategory" width="640" height="320"></canvas>
+    </section>
+
+    <section class="box">
+        <h2>По месяцам</h2>
+        <canvas id="byMonth" width="640" height="320"></canvas>
+    </section>
+
+    <noscript><p class="empty">Для графиков нужен JavaScript, список трат доступен и без него.</p></noscript>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script>
+        const PALETTE = [
+            "#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f",
+            "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#bab0ac",
+        ];
+
+        const byCategory = new Chart(document.getElementById("byCategory"), {
+            type: "doughnut",
+            data: {
+                labels: [],
+                datasets: [{
+                data: [],
+                backgroundColor: [],   // заполним в loadTotals
+                borderColor: "#fff",
+                borderWidth: 2,
+                }],
+            },
+        });
+
+        const byMonth = new Chart(document.getElementById("byMonth"), {
+            type: "bar",
+            data: {labels: [], datasets: [{data: []}]},
+            options: {plugins:{legend:{display:false}}}
+        });
+
+        function loadTotals() {
+            const params = new URLSearchParams(window.location.search);
+            const period = params.toString() ? "?" + params.toString() : "";
+
+            Promise.all([
+                fetch("/api/stats/by-category" + period).then((r) => r.json()),
+                fetch("/api/stats/by-month" + period).then((r) => r.json()),
+            ]).then(([categoryTotals, monthTotals]) => {
+                const values = categoryTotals.map((item) => Number(item.Total) || 0);
+                byCategory.data.labels = categoryTotals.map((item) => item.Name || "без категории");
+                byCategory.data.datasets[0].data = values;
+                byCategory.data.datasets[0].backgroundColor = values.map(
+                    (_, i) => PALETTE[i % PALETTE.length]
+                );
+                byCategory.update();
+
+                byMonth.data.labels = monthTotals.map((item) => item.Month);
+                byMonth.data.datasets[0].data = monthTotals.map((item) => item.Total);
+                byMonth.update();
+            });
+        }
+
+        loadTotals();
+    </script>
+</main>
+{{end}}
