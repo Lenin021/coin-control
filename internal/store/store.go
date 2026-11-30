@@ -76,8 +76,8 @@ func (s *Store) migrate(dir string) error {
 
 func (s *Store) Create(e models.Expense) (models.Expense, error) {
 	res, err := s.db.Exec(
-		`INSERT INTO expenses (amount, description, date, category_id) VALUES (?, ?, ?, ?)`,
-		e.Amount, e.Description, e.Date, e.CategoryID,
+		`INSERT INTO expenses (amount, description, date, category_id, user_id) VALUES (?, ?, ?, ?, ?)`,
+		e.Amount, e.Description, e.Date, e.CategoryID, e.UserID,
 	)
 	if err != nil {
 		return models.Expense{}, err
@@ -89,10 +89,12 @@ func (s *Store) Create(e models.Expense) (models.Expense, error) {
 	return e, err
 }
 
-func (s *Store) GetAll(filter Filter) ([]models.Expense, error) {
+func (s *Store) GetAll(userID int, filter Filter) ([]models.Expense, error) {
 	where, args := filter.where()
 
-	rows, err := s.db.Query(selection()+where+` ORDER BY e.date DESC, e.id DESC`, args...)
+	args = append([]any{userID}, args...)
+
+	rows, err := s.db.Query(selection()+" WHERE e.user_id = ?"+where+` ORDER BY e.date DESC, e.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -110,8 +112,8 @@ func (s *Store) GetAll(filter Filter) ([]models.Expense, error) {
 	return list, rows.Err()
 }
 
-func (s *Store) GetByID(id int) (models.Expense, error) {
-	row := s.db.QueryRow(selection()+` WHERE e.id = ?`, id)
+func (s *Store) GetByID(id int, userID int) (models.Expense, error) {
+	row := s.db.QueryRow(selection()+` WHERE e.id = ? AND e.user_id = ?`, id, userID)
 
 	e, err := scanExpense(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -122,18 +124,37 @@ func (s *Store) GetByID(id int) (models.Expense, error) {
 }
 
 func (s *Store) Update(e models.Expense) error {
-	_, err := s.db.Exec(
-		`UPDATE expenses SET amount = ?, description = ?, date = ?, category_id = ? WHERE id = ?`,
-		e.Amount, e.Description, e.Date, e.CategoryID, e.ID,
+	res, err := s.db.Exec(
+		`UPDATE expenses SET amount = ?, description = ?, date = ?, category_id = ? WHERE id = ? AND user_id = ?`,
+		e.Amount, e.Description, e.Date, e.CategoryID, e.ID, e.UserID,
 	)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return touched(res)
 }
 
-func (s *Store) Delete(id int) error {
-	_, err := s.db.Exec(`DELETE FROM expenses WHERE id = ?`, id)
+func (s *Store) Delete(id int, userID int) error {
+	res, err := s.db.Exec(`DELETE FROM expenses WHERE id = ? AND user_id = ?`, id, userID)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return touched(res)
+}
+
+func touched(res sql.Result) error {
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if count == 0 {
+		return ErrNoExpense
+	}
+
+	return nil
 }
 
 func (s *Store) Categories() ([]models.Category, error) {
@@ -184,7 +205,7 @@ func (f Filter) where() (string, []any) {
 		return "", args
 	}
 
-	return " WHERE " + strings.Join(parts, " AND "), args
+	return " AND " + strings.Join(parts, " AND "), args
 }
 
 func selection() string {

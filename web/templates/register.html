@@ -1,0 +1,22 @@
+{{define "content"}}
+<main>
+    <section class="box">
+        <h2>Регистрация</h2>
+        {{if .Error}}
+        <p class="error">{{.Error}}</p>
+        {{end}}
+        <form method="post" action="/register">
+            <label>
+                Почта
+                <input type="email" name="email" value="{{.Email}}" required>
+            </label>
+            <label>
+                Пароль
+                <input type="password" name="password" required>
+            </label>
+            <button type="submit">Зарегистрироваться</button>
+            <a class="back" href="/login">Уже есть аккаунт</a>
+        </form>
+    </section>
+</main>
+{{end}}

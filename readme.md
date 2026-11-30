@@ -50,3 +50,12 @@ pong
 ![](./photos/s4p2.png)
 Фильтр по дате
 ![](./photos/s4p3.png)
+
+
+## Этап 5
+
+Скриншоты:
+Пользователь Student
+![](./photos/s5p1.png)
+Пользователь User
+![](./photos/s5p2.png)

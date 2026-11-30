@@ -12,8 +12,16 @@
     <header class="top">
         <a class="logo" href="/">Учёт трат</a>
         <nav>
-            <a href="/">Траты</a>
             <a href="/about">О проекте</a>
+            {{if .Signed}}
+            <span class="email">{{.Email}}</span>
+            <form method="post" action="/logout">
+                <button type="submit">Выйти</button>
+            </form>
+            {{else}}
+            <a href="/login">Вход</a>
+            <a href="/register">Регистрация</a>
+            {{end}}
         </nav>
     </header>
     {{block "content" .}}{{end}}

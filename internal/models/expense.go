@@ -7,4 +7,5 @@ type Expense struct {
 	Date        string
 	CategoryID  int
 	Category    string
+	UserID      int
 }

@@ -147,3 +147,28 @@ footer {
     align-self: center;
     color: #2f5d8a;
 }
+
+.top nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.top nav form {
+    margin: 0;
+}
+
+.top nav button {
+    padding: 4px 10px;
+    font-size: 14px;
+}
+
+.email {
+    font-size: 14px;
+    color: #5b6b7a;
+}
+
+.error {
+    color: #8f3630;
+    font-weight: 700;
+}
