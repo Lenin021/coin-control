@@ -1,0 +1,23 @@
+{{define "content"}}
+<main>
+    <section class="box">
+        <h2>Изменить трату</h2>
+        <form method="post" action="/expenses/{{.Expense.ID}}/edit">
+            <label>
+                Сумма
+                <input type="number" name="amount" step="0.01" min="0.01" value="{{.Expense.Amount}}" required>
+            </label>
+            <label>
+                Описание
+                <input type="text" name="description" value="{{.Expense.Description}}" required>
+            </label>
+            <label>
+                Дата
+                <input type="date" name="date" value="{{.Expense.Date}}">
+            </label>
+            <button type="submit">Сохранить</button>
+            <a class="back" href="/">Назад к списку</a>
+        </form>
+    </section>
+</main>
+{{end}}

@@ -123,3 +123,27 @@ footer {
         align-items: stretch;
     }
 }
+
+.actions {
+    white-space: nowrap;
+}
+
+.actions form {
+    display: inline;
+    margin-left: 6px;
+}
+
+.actions button {
+    padding: 4px 10px;
+    background: #b4453f;
+    font-size: 14px;
+}
+
+.actions button:hover {
+    background: #8f3630;
+}
+
+.back {
+    align-self: center;
+    color: #2f5d8a;
+}

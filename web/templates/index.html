@@ -27,12 +27,19 @@
                 <th>Дата</th>
                 <th>Описание</th>
                 <th class="num">Сумма</th>
+                <th>Действия</th>
             </tr>
             {{range .Expenses}}
             <tr>
                 <td>{{.Date}}</td>
                 <td>{{.Description}}</td>
                 <td class="num">{{printf "%.2f" .Amount}}</td>
+                <td class="actions">
+                    <a href="/expenses/{{.ID}}/edit">Изменить</a>
+                    <form method="post" action="/expenses/{{.ID}}/delete" onsubmit="return confirm('Удалить эту трату?')">
+                        <button type="submit">Удалить</button>
+                    </form>
+                </td>
             </tr>
             {{end}}
         </table>
