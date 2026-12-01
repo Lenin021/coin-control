@@ -42,9 +42,14 @@ func main() {
 	mux.HandleFunc("GET /about", about)
 	mux.HandleFunc("GET /ping", ping)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
-
 	log.Printf("сервер слушает http://localhost%s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+
+	server := &http.Server{
+		Addr:    addr,
+		Handler: app.Logged(app.Recovered(mux)),
+	}
+
+	log.Fatal(server.ListenAndServe())
 }
 
 func about(w http.ResponseWriter, r *http.Request) {

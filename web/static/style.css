@@ -172,3 +172,13 @@ footer {
     color: #8f3630;
     font-weight: 700;
 }
+
+.problems {
+    margin: 0 0 14px;
+    padding-left: 20px;
+    color: #8f3630;
+}
+
+.problems li {
+    font-weight: 700;
+}

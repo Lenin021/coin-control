@@ -2,26 +2,33 @@
 <main>
     <section class="box">
         <h2>Изменить трату</h2>
-        {{$c := printf "%d" .Expense.CategoryID}}
+        {{if .Problems}}
+        <ul class="problems">
+            {{range .Problems}}
+            <li>{{.}}</li>
+            {{end}}
+        </ul>
+        {{end}}
+        {{$c := .Form.Category}}
         <form method="post" action="/expenses/{{.Expense.ID}}/edit">
             {{if .Filter.Category}}<input type="hidden" name="category" value="{{.Filter.Category}}">{{end}}
             {{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}
             {{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}
             <label>
                 Сумма
-                <input type="number" name="amount" step="0.01" min="0.01" value="{{.Expense.Amount}}" required>
+                <input type="text" name="amount" value="{{.Form.Amount}}">
             </label>
             <label>
                 Описание
-                <input type="text" name="description" value="{{.Expense.Description}}" required>
+                <input type="text" name="description" value="{{.Form.Description}}">
             </label>
             <label>
                 Дата
-                <input type="date" name="date" value="{{.Expense.Date}}">
+                <input type="date" name="date" value="{{.Form.Date}}">
             </label>
             <label>
                 Категория
-                <select name="category_id" required>
+                <select name="category_id">
                     <option value="">выберите категорию</option>
                     {{range .Categories}}
                     <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>

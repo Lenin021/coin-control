@@ -37,6 +37,8 @@ type listPage struct {
 	Expenses   []models.Expense
 	Categories []models.Category
 	Filter     store.Filter
+	Form       input
+	Problems   []string
 }
 
 type editPage struct {
@@ -45,6 +47,8 @@ type editPage struct {
 	Expense    models.Expense
 	Categories []models.Category
 	Filter     store.Filter
+	Form       input
+	Problems   []string
 }
 
 type formPage struct {
@@ -187,27 +191,23 @@ func (a *App) Protected(next http.HandlerFunc) http.HandlerFunc {
 func (a *App) List(w http.ResponseWriter, r *http.Request) {
 	userID := UserFrom(r)
 
-	filter := store.Filter{
-		Category: r.URL.Query().Get("category"),
-		From:     r.URL.Query().Get("from"),
-		To:       r.URL.Query().Get("to"),
-	}
+	filter := filterOf(r)
 
 	list, err := a.items.GetAll(userID, filter)
 	if err != nil {
 		log.Printf("выборка трат: %s", err)
-		http.Error(w, "не получилось получить список трат", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
 	categories, err := a.items.Categories()
 	if err != nil {
 		log.Printf("выборка категорий: %s", err)
-		http.Error(w, "не получилось получить категории", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
-	a.render(w, "index", listPage{
+	a.list(w, http.StatusOK, listPage{
 		auth:       a.authOf(r),
 		Title:      "Траты",
 		Expenses:   list,
@@ -217,8 +217,11 @@ func (a *App) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) Add(w http.ResponseWriter, r *http.Request) {
-	e, ok := a.form(w, r)
-	if !ok {
+	in := inputFrom(r)
+
+	e, problems := a.validate(in)
+	if len(problems) > 0 {
+		a.showList(w, r, in, problems)
 		return
 	}
 
@@ -226,13 +229,69 @@ func (a *App) Add(w http.ResponseWriter, r *http.Request) {
 
 	if _, err := a.items.Create(e); err != nil {
 		log.Printf("запись траты: %s", err)
-		http.Error(w, "не получилось сохранить трату", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
 	http.Redirect(w, r, a.listPath(r), http.StatusFound)
 }
 
+func (a *App) showList(w http.ResponseWriter, r *http.Request, in input, problems []string) {
+	list, err := a.items.GetAll(UserFrom(r), filterOf(r))
+	if err != nil {
+		log.Printf("выборка трат: %s", err)
+		a.serverError(w, r)
+		return
+	}
+
+	categories, err := a.items.Categories()
+	if err != nil {
+		log.Printf("выборка категорий: %s", err)
+		a.serverError(w, r)
+		return
+	}
+
+	a.list(w, http.StatusBadRequest, listPage{
+		auth:       a.authOf(r),
+		Title:      "Траты",
+		Expenses:   list,
+		Categories: categories,
+		Filter:     filterOf(r),
+		Form:       in,
+		Problems:   problems,
+	})
+}
+
+func (a *App) showEdit(w http.ResponseWriter, r *http.Request, id int, in input, problems []string) {
+	e, err := a.items.GetByID(id, UserFrom(r))
+	if errors.Is(err, store.ErrNoExpense) {
+		a.notFound(w, r)
+		return
+	}
+	if err != nil {
+		log.Printf("выборка траты %d: %s", id, err)
+		a.serverError(w, r)
+		return
+	}
+
+	categories, err := a.items.Categories()
+	if err != nil {
+		log.Printf("выборка категорий: %s", err)
+		a.serverError(w, r)
+		return
+	}
+
+	w.WriteHeader(http.StatusBadRequest)
+	a.render(w, "edit", editPage{
+		auth:       a.authOf(r),
+		Title:      "Изменение траты",
+		Expense:    e,
+		Categories: categories,
+		Filter:     filterOf(r),
+		Form:       in,
+		Problems:   problems,
+	})
+}
 func (a *App) Edit(w http.ResponseWriter, r *http.Request) {
 	id, ok := a.id(w, r)
 	if !ok {
@@ -241,19 +300,19 @@ func (a *App) Edit(w http.ResponseWriter, r *http.Request) {
 
 	e, err := a.items.GetByID(id, UserFrom(r))
 	if errors.Is(err, store.ErrNoExpense) {
-		http.Error(w, "такой траты нет", http.StatusNotFound)
+		a.notFound(w, r)
 		return
 	}
 	if err != nil {
 		log.Printf("выборка траты %d: %s", id, err)
-		http.Error(w, "не получилось получить трату", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
 	categories, err := a.items.Categories()
 	if err != nil {
 		log.Printf("выборка категорий: %s", err)
-		http.Error(w, "не получилось получить категории", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
@@ -276,8 +335,11 @@ func (a *App) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	e, ok := a.form(w, r)
-	if !ok {
+	in := inputFrom(r)
+
+	e, problems := a.validate(in)
+	if len(problems) > 0 {
+		a.showEdit(w, r, id, in, problems)
 		return
 	}
 
@@ -318,36 +380,36 @@ func (a *App) Remove(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, a.listPath(r), http.StatusFound)
 }
 
-func (a *App) form(w http.ResponseWriter, r *http.Request) (models.Expense, bool) {
-	amount, err := strconv.ParseFloat(r.FormValue("amount"), 64)
-	if err != nil {
-		http.Error(w, "сумма должна быть числом", http.StatusBadRequest)
-		return models.Expense{}, false
+func (a *App) list(w http.ResponseWriter, status int, page listPage) {
+	if status != http.StatusOK {
+		w.WriteHeader(status)
 	}
 
-	category, err := strconv.Atoi(r.FormValue("category_id"))
-	if err != nil {
-		http.Error(w, "нужно выбрать категорию", http.StatusBadRequest)
-		return models.Expense{}, false
-	}
+	a.render(w, "index", page)
+}
 
-	date := r.FormValue("date")
-	if date == "" {
-		date = time.Now().Format("2006-01-02")
-	}
+func (a *App) notFound(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	a.render(w, "404", struct {
+		auth
+		Title string
+	}{a.authOf(r), "Страница не найдена"})
+}
 
-	return models.Expense{
-		Amount:      amount,
-		Description: r.FormValue("description"),
-		Date:        date,
-		CategoryID:  category,
-	}, true
+func (a *App) serverError(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusInternalServerError)
+	a.render(w, "500", struct {
+		auth
+		Title string
+	}{a.authOf(r), "Внутренняя ошибка"})
 }
 
 func (a *App) id(w http.ResponseWriter, r *http.Request) (int, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
-		http.Error(w, "в адресе нужен номер траты", http.StatusBadRequest)
+		a.notFound(w, r)
 		return 0, false
 	}
 
@@ -380,7 +442,7 @@ func (a *App) render(w http.ResponseWriter, page string, data any) {
 	)
 	if err != nil {
 		log.Printf("шаблон %s: %s", page, err)
-		http.Error(w, "не получилось собрать страницу", http.StatusInternalServerError)
+
 		return
 	}
 
@@ -390,6 +452,9 @@ func (a *App) render(w http.ResponseWriter, page string, data any) {
 	}
 }
 
+func (a *App) NotFound(w http.ResponseWriter, r *http.Request) {
+	a.notFound(w, r)
+}
 func WithUser(ctx context.Context, userID int) context.Context {
 	return context.WithValue(ctx, userKey, userID)
 }

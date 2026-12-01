@@ -2,28 +2,36 @@
 <main>
     <section class="box">
         <h2>Добавить трату</h2>
+        {{if .Problems}}
+        <ul class="problems">
+            {{range .Problems}}
+            <li>{{.}}</li>
+            {{end}}
+        </ul>
+        {{end}}
         <form method="post" action="/add">
             {{if .Filter.Category}}<input type="hidden" name="category" value="{{.Filter.Category}}">{{end}}
             {{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}
             {{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}
             <label>
                 Сумма
-                <input type="number" name="amount" step="0.01" min="0.01" required>
+                <input type="text" name="amount" value="{{.Form.Amount}}">
             </label>
             <label>
                 Описание
-                <input type="text" name="description" required>
+                <input type="text" name="description" value="{{.Form.Description}}">
             </label>
             <label>
                 Дата
-                <input type="date" name="date">
+                <input type="date" name="date" value="{{.Form.Date}}">
             </label>
             <label>
                 Категория
-                <select name="category_id" required>
+                {{$c := .Form.Category}}
+                <select name="category_id">
                     <option value="">выберите категорию</option>
                     {{range .Categories}}
-                    <option value="{{.ID}}">{{.Name}}</option>
+                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>
                     {{end}}
                 </select>
             </label>
@@ -33,24 +41,24 @@
 
     <section class="box">
         <h2>Фильтр</h2>
-        {{$c := .Filter.Category}}
+        {{$f := .Filter.Category}}
         <form method="get" action="/">
             <label>
                 Категория
                 <select name="category">
                     <option value="">все категории</option>
-                    {{range $.Categories}}
-                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>
+                    {{range .Categories}}
+                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $f}}selected{{end}}>{{.Name}}</option>
                     {{end}}
                 </select>
             </label>
             <label>
                 С даты
-                <input type="date" name="from" value="{{$.Filter.From}}">
+                <input type="date" name="from" value="{{.Filter.From}}">
             </label>
             <label>
                 По дату
-                <input type="date" name="to" value="{{$.Filter.To}}">
+                <input type="date" name="to" value="{{.Filter.To}}">
             </label>
             <button type="submit">Показать</button>
             <a class="back" href="/">Сбросить</a>

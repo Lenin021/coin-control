@@ -176,6 +176,20 @@ func (s *Store) Categories() ([]models.Category, error) {
 	return list, rows.Err()
 }
 
+func (s *Store) HasCategory(id int) (bool, error) {
+	var found int
+
+	err := s.db.QueryRow(`SELECT 1 FROM categories WHERE id = ? LIMIT 1`, id).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
 type Filter struct {
 	Category string
 	From     string
