@@ -1,99 +1,106 @@
 {{define "content"}}
 <main>
-    <section class="box">
-        <h2>Добавить трату</h2>
-        {{if .Problems}}
-        <ul class="problems">
-            {{range .Problems}}
-            <li>{{.}}</li>
+    <div class="cols">
+        <section class="box">
+            <h2>Добавить трату</h2>
+            {{if .Problems}}
+            <ul class="problems">
+                {{range .Problems}}
+                <li>{{.}}</li>
+                {{end}}
+            </ul>
             {{end}}
-        </ul>
-        {{end}}
-        <form method="post" action="/add">
-            {{if .Filter.Category}}<input type="hidden" name="category" value="{{.Filter.Category}}">{{end}}
-            {{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}
-            {{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}
-            <label>
-                Сумма
-                <input type="text" name="amount" value="{{.Form.Amount}}">
-            </label>
-            <label>
-                Описание
-                <input type="text" name="description" value="{{.Form.Description}}">
-            </label>
-            <label>
-                Дата
-                <input type="date" name="date" value="{{.Form.Date}}">
-            </label>
-            <label>
-                Категория
-                {{$c := .Form.Category}}
-                <select name="category_id">
-                    <option value="">выберите категорию</option>
-                    {{range .Categories}}
-                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>
-                    {{end}}
-                </select>
-            </label>
-            <button type="submit">Добавить</button>
-        </form>
-    </section>
+            <form method="post" action="/add">
+                {{if .Filter.Category}}<input type="hidden" name="category" value="{{.Filter.Category}}">{{end}}
+                {{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}
+                {{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}
+                <label>
+                    Сумма
+                    <input type="text" name="amount" value="{{.Form.Amount}}">
+                </label>
+                <label>
+                    Описание
+                    <input type="text" name="description" value="{{.Form.Description}}">
+                </label>
+                <label>
+                    Дата
+                    <input type="date" name="date" value="{{.Form.Date}}">
+                </label>
+                <label>
+                    Категория
+                    {{$c := .Form.Category}}
+                    <select name="category_id">
+                        <option value="">выберите категорию</option>
+                        {{range .Categories}}
+                        <option value="{{.ID}}" {{if eq (printf "%d" .ID) $c}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                </label>
+                <button type="submit">Добавить</button>
+            </form>
+        </section>
+
+        <section class="box">
+            <h2>Фильтр</h2>
+            {{$f := .Filter.Category}}
+            <form method="get" action="/">
+                <label>
+                    Категория
+                    <select name="category">
+                        <option value="">все категории</option>
+                        {{range .Categories}}
+                        <option value="{{.ID}}" {{if eq (printf "%d" .ID) $f}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                </label>
+                <label>
+                    С даты
+                    <input type="date" name="from" value="{{.Filter.From}}">
+                </label>
+                <label>
+                    По дату
+                    <input type="date" name="to" value="{{.Filter.To}}">
+                </label>
+                <button type="submit">Показать</button>
+                <a class="back" href="/">Сбросить</a>
+            </form>
+        </section>
+    </div>
 
     <section class="box">
-        <h2>Фильтр</h2>
-        {{$f := .Filter.Category}}
-        <form method="get" action="/">
-            <label>
-                Категория
-                <select name="category">
-                    <option value="">все категории</option>
-                    {{range .Categories}}
-                    <option value="{{.ID}}" {{if eq (printf "%d" .ID) $f}}selected{{end}}>{{.Name}}</option>
-                    {{end}}
-                </select>
-            </label>
-            <label>
-                С даты
-                <input type="date" name="from" value="{{.Filter.From}}">
-            </label>
-            <label>
-                По дату
-                <input type="date" name="to" value="{{.Filter.To}}">
-            </label>
-            <button type="submit">Показать</button>
-            <a class="back" href="/">Сбросить</a>
-        </form>
-    </section>
-
-    <section class="box">
-        <h2>Список трат</h2>
+        <div class="head">
+            <h2>Список трат</h2>
+            <a class="ghost" href="{{.Export}}">Скачать CSV</a>
+        </div>
         {{if .Expenses}}
-        <table class="data">
-            <tr>
-                <th>Дата</th>
-                <th>Категория</th>
-                <th>Описание</th>
-                <th class="num">Сумма</th>
-                <th>Действия</th>
-            </tr>
-            {{range .Expenses}}
-            <tr>
-                <td>{{.Date}}</td>
-                <td>{{if .Category}}{{.Category}}{{else}}без категории{{end}}</td>
-                <td>{{.Description}}</td>
-                <td class="num">{{printf "%.2f" .Amount}}</td>
-                <td class="actions">
-                    <a href="/expenses/{{.ID}}/edit">Изменить</a>
-                    <form method="post" action="/expenses/{{.ID}}/delete" onsubmit="return confirm('Удалить эту трату?')">
-                        {{if $.Filter.Category}}<input type="hidden" name="category" value="{{$.Filter.Category}}">{{end}}
-                        {{if $.Filter.From}}<input type="hidden" name="from" value="{{$.Filter.From}}">{{end}}
-                        {{if $.Filter.To}}<input type="hidden" name="to" value="{{$.Filter.To}}">{{end}}
-                        <button type="submit">Удалить</button>
-                    </form>
-                </td>
-            </tr>
-            {{end}}
-        </table>
+        <div class="scroll">
+            <table class="data">
+                <tr>
+                    <th>Дата</th>
+                    <th>Категория</th>
+                    <th>Описание</th>
+                    <th class="num">Сумма</th>
+                    <th>Действия</th>
+                </tr>
+                {{range .Expenses}}
+                <tr>
+                    <td>{{.Date}}</td>
+                    <td>{{if .Category}}{{.Category}}{{else}}без категории{{end}}</td>
+                    <td>{{.Description}}</td>
+                    <td class="num">{{printf "%.2f" .Amount}}</td>
+                    <td class="actions">
+                        <a href="/expenses/{{.ID}}/edit">Изменить</a>
+                        <form method="post" action="/expenses/{{.ID}}/delete" onsubmit="return confirm('Удалить эту трату?')">
+                            {{if $.Filter.Category}}<input type="hidden" name="category" value="{{$.Filter.Category}}">{{end}}
+                            {{if $.Filter.From}}<input type="hidden" name="from" value="{{$.Filter.From}}">{{end}}
+                            {{if $.Filter.To}}<input type="hidden" name="to" value="{{$.Filter.To}}">{{end}}
+                            <button type="submit">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {{end}}
+            </table>
+        </div>
         {{else}}
         {{if or .Filter.Category .Filter.From .Filter.To}}
         <p class="empty">Под этот фильтр ничего не подошло.</p>

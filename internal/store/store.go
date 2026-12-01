@@ -18,10 +18,11 @@ import (
 var ErrNoExpense = errors.New("такой траты нет")
 
 type Store struct {
-	db *sql.DB
+	db     *sql.DB
+	secret []byte
 }
 
-func Open(path string, migrations string) (*Store, error) {
+func Open(path string, migrations string, secret []byte) (*Store, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
@@ -32,7 +33,7 @@ func Open(path string, migrations string) (*Store, error) {
 		return nil, err
 	}
 
-	s := &Store{db: db}
+	s := &Store{db: db, secret: secret}
 	if err := s.migrate(migrations); err != nil {
 		s.Close()
 		return nil, err

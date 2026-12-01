@@ -1,7 +1,9 @@
 package store
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -59,7 +61,7 @@ func (s *Store) NewSession(userID int, lifetime time.Duration) (string, error) {
 
 	_, err = s.db.Exec(
 		`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`,
-		token, userID, time.Now().Add(lifetime).UTC().Format(time.RFC3339),
+		s.tokenHash(token), userID, time.Now().Add(lifetime).UTC().Format(time.RFC3339),
 	)
 	if err != nil {
 		return "", err
@@ -69,7 +71,7 @@ func (s *Store) NewSession(userID int, lifetime time.Duration) (string, error) {
 }
 
 func (s *Store) SessionUser(token string) (int, error) {
-	row := s.db.QueryRow(`SELECT user_id FROM sessions WHERE token = ?`, token)
+	row := s.db.QueryRow(`SELECT user_id FROM sessions WHERE token = ?`, s.tokenHash(token))
 
 	var userID int
 	err := row.Scan(&userID)
@@ -81,7 +83,7 @@ func (s *Store) SessionUser(token string) (int, error) {
 	}
 
 	var expires string
-	if err := s.db.QueryRow(`SELECT expires_at FROM sessions WHERE token = ?`, token).Scan(&expires); err != nil {
+	if err := s.db.QueryRow(`SELECT expires_at FROM sessions WHERE token = ?`, s.tokenHash(token)).Scan(&expires); err != nil {
 		return 0, err
 	}
 
@@ -99,7 +101,7 @@ func (s *Store) SessionUser(token string) (int, error) {
 }
 
 func (s *Store) DropSession(token string) error {
-	_, err := s.db.Exec(`DELETE FROM sessions WHERE token = ?`, token)
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE token = ?`, s.tokenHash(token))
 
 	return err
 }
@@ -111,4 +113,10 @@ func randomToken() (string, error) {
 	}
 
 	return hex.EncodeToString(buf), nil
+}
+func (s *Store) tokenHash(token string) string {
+	mac := hmac.New(sha256.New, s.secret)
+	_, _ = mac.Write([]byte(token))
+
+	return hex.EncodeToString(mac.Sum(nil))
 }

@@ -5,19 +5,23 @@ import (
 	"log"
 	"net/http"
 
+	"app/internal/config"
 	"app/internal/handlers"
 	"app/internal/store"
 )
 
 const (
-	addr       = ":8080"
-	dbPath     = "app.db"
 	migrations = "db/migrations"
 	templates  = "web/templates"
 )
 
 func main() {
-	base, err := store.Open(dbPath, migrations)
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("конфигурация: %s", err)
+	}
+
+	base, err := store.Open(cfg.DBPath, migrations, cfg.Secret)
 	if err != nil {
 		log.Fatalf("база: %s", err)
 	}
@@ -31,6 +35,7 @@ func main() {
 	mux.HandleFunc("GET /expenses/{id}/edit", app.Protected(app.Edit))
 	mux.HandleFunc("POST /expenses/{id}/edit", app.Protected(app.Update))
 	mux.HandleFunc("POST /expenses/{id}/delete", app.Protected(app.Remove))
+	mux.HandleFunc("GET /export.csv", app.Protected(app.Export))
 	mux.HandleFunc("GET /register", app.Register)
 	mux.HandleFunc("POST /register", app.Register)
 	mux.HandleFunc("GET /login", app.Login)
@@ -42,10 +47,11 @@ func main() {
 	mux.HandleFunc("GET /about", about)
 	mux.HandleFunc("GET /ping", ping)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
-	log.Printf("сервер слушает http://localhost%s", addr)
+
+	log.Printf("сервер слушает http://localhost%s", cfg.Addr)
 
 	server := &http.Server{
-		Addr:    addr,
+		Addr:    cfg.Addr,
 		Handler: app.Logged(app.Recovered(mux)),
 	}
 

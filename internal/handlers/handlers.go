@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"app/internal/models"
@@ -37,6 +38,7 @@ type listPage struct {
 	Expenses   []models.Expense
 	Categories []models.Category
 	Filter     store.Filter
+	Export     string
 	Form       input
 	Problems   []string
 }
@@ -71,6 +73,12 @@ func (a *App) authOf(r *http.Request) auth {
 	userID := UserFrom(r)
 
 	if userID == 0 {
+		if cookie, err := r.Cookie(sessionCookie); err == nil {
+			userID, _ = a.items.SessionUser(cookie.Value)
+		}
+	}
+
+	if userID == 0 {
 		return auth{}
 	}
 
@@ -96,10 +104,20 @@ func (a *App) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !strings.Contains(email, "@") {
+		a.render(w, "register", formPage{Title: "Регистрация", Error: "в почте нужен знак @", Email: email})
+		return
+	}
+
+	if len(password) > 72 {
+		a.render(w, "register", formPage{Title: "Регистрация", Error: "пароль длиннее 72 символов", Email: email})
+		return
+	}
+
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		log.Printf("хеш пароля: %s", err)
-		http.Error(w, "не получилось сохранить пользователя", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
@@ -126,7 +144,7 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		log.Printf("поиск пользователя: %s", err)
-		http.Error(w, "не получилось проверить пользователя", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
@@ -139,7 +157,7 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 	token, err := a.items.NewSession(user.ID, sessionLifetime)
 	if err != nil {
 		log.Printf("сессия: %s", err)
-		http.Error(w, "не получилось войти", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
@@ -213,6 +231,7 @@ func (a *App) List(w http.ResponseWriter, r *http.Request) {
 		Expenses:   list,
 		Categories: categories,
 		Filter:     filter,
+		Export:     exportURL(r),
 	})
 }
 
@@ -257,6 +276,7 @@ func (a *App) showList(w http.ResponseWriter, r *http.Request, in input, problem
 		Expenses:   list,
 		Categories: categories,
 		Filter:     filterOf(r),
+		Export:     exportURL(r),
 		Form:       in,
 		Problems:   problems,
 	})
@@ -321,6 +341,7 @@ func (a *App) Edit(w http.ResponseWriter, r *http.Request) {
 		Title:      "Изменение траты",
 		Expense:    e,
 		Categories: categories,
+		Form:       inputFromExpense(e),
 		Filter: store.Filter{
 			Category: r.URL.Query().Get("category"),
 			From:     r.URL.Query().Get("from"),
@@ -348,12 +369,12 @@ func (a *App) Update(w http.ResponseWriter, r *http.Request) {
 
 	if err := a.items.Update(e); err != nil {
 		if errors.Is(err, store.ErrNoExpense) {
-			http.Error(w, "такой траты нет", http.StatusNotFound)
+			a.notFound(w, r)
 			return
 		}
 
 		log.Printf("изменение траты %d: %s", id, err)
-		http.Error(w, "не получилось изменить трату", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 
@@ -368,12 +389,12 @@ func (a *App) Remove(w http.ResponseWriter, r *http.Request) {
 
 	if err := a.items.Delete(id, UserFrom(r)); err != nil {
 		if errors.Is(err, store.ErrNoExpense) {
-			http.Error(w, "такой траты нет", http.StatusNotFound)
+			a.notFound(w, r)
 			return
 		}
 
 		log.Printf("удаление траты %d: %s", id, err)
-		http.Error(w, "не получилось удалить трату", http.StatusInternalServerError)
+		a.serverError(w, r)
 		return
 	}
 

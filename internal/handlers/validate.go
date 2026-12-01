@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,7 +33,7 @@ func (a *App) validate(in input) (models.Expense, []string) {
 
 	amount, err := strconv.ParseFloat(strings.TrimSpace(in.Amount), 64)
 	switch {
-	case err != nil:
+	case err != nil, math.IsNaN(amount), math.IsInf(amount, 0):
 		problems = append(problems, "сумма должна быть числом")
 	case amount <= 0:
 		problems = append(problems, "сумма должна быть больше нуля")
@@ -73,4 +74,12 @@ func (a *App) validate(in input) (models.Expense, []string) {
 		Date:        date,
 		CategoryID:  category,
 	}, nil
+}
+func inputFromExpense(e models.Expense) input {
+	return input{
+		Amount:      strconv.FormatFloat(e.Amount, 'f', -1, 64),
+		Description: e.Description,
+		Date:        e.Date,
+		Category:    strconv.Itoa(e.CategoryID),
+	}
 }
